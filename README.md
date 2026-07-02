@@ -317,17 +317,153 @@ MIT. See [LICENSE](LICENSE).
 
 ## English
 
-ML307-SMS-Bridge is an ESP32-C3 + ML307 SMS forwarding firmware project with an optional macOS/Signal host listener.
+ML307-SMS-Bridge is an ESP32-C3 + ML307 SMS forwarding and SIM keepalive project, with an optional macOS/Signal host listener.
 
-It is based on [`chenxuuu/sms_forwarding`](https://github.com/chenxuuu/sms_forwarding) and was tested with the 小蓝鲸 WIFI 短信宝 board recommended by that project. Unlike the upstream web-console-first workflow, this project uses USB serial JSON as the main control path. SMS, AT, WiFi, status, and ping operations can be automated from the host without opening the device web UI.
+This project is based on [`chenxuuu/sms_forwarding`](https://github.com/chenxuuu/sms_forwarding) and was tested on the 小蓝鲸 WIFI 短信宝 board recommended by that upstream project.
 
-Main parts:
+The main addition is a bidirectional USB serial JSON interface. Instead of only reading SMS text from serial output, a host can also send structured commands to the firmware for SMS sending, AT debugging, WiFi provisioning, status checks, and keepalive ping.
 
-- `firmware/source/code.ino`: ESP32-C3 firmware
-- `firmware/build_and_flash.sh`: Arduino CLI build/flash helper
-- `sms_listener.py`: optional macOS listener for Signal forwarding and monthly SIM keepalive ping
-- `config.example.json`: sanitized host configuration example
+The upstream project mainly uses the device Web console for configuration, sending SMS, ping tests, and AT terminal access. This project keeps the same hardware and firmware foundation, but moves the primary automation path to USB serial JSON, so initial setup, long-running operation, and host-side automation do not need the Web UI.
 
-Use it only where you are authorized to receive, forward, and store SMS messages. Carrier fees, keepalive behavior, and local legal requirements vary by region and plan.
+### Added features
 
-See the Chinese sections above for full usage details.
+- Structured USB serial protocol with `UART_BOOT`, `UART_RESP`, and `UART_SMS` events.
+- Host-to-device JSON commands for `status`, `sms`, `at`, `wifi`, `ping`, and `help`.
+- WiFi provisioning over USB serial, persisted in ESP32 NVS.
+- Configurable keepalive ping size, defaulting to 3000 bytes.
+- Safe ping chunking into 1000-byte packets to avoid ML307 packet-size limits.
+- Optional macOS/Signal listener for forwarding SMS messages to Signal.
+- Multi-device and multi-SIM identification using ICCID or IMSI.
+- Local SMS history file, generated automatically at runtime.
+- Monthly ping keepalive, monthly SMS keepalive, and manual keepalive reminders based on activation date.
+- launchd example for running the host listener as a macOS background service.
+
+### Hardware tested
+
+This repository was tested with 小蓝鲸 WIFI 短信宝 from the upstream project.
+
+This README does not provide wiring instructions for a separate ESP32-C3 board and ML307 module, because that setup was not independently tested in this project. If you use other hardware, follow your own board schematic and the upstream project documentation.
+
+### Firmware
+
+The firmware source is located at:
+
+```text
+firmware/source/code.ino
+firmware/source/wifi_config.h
+```
+
+Main serial outputs:
+
+```text
+UART_BOOT:{...}    # boot event
+UART_RESP:{...}    # command response
+UART_SMS:{...}     # incoming SMS
+```
+
+Common JSON commands:
+
+```json
+{"type":"status"}
+{"type":"sms","to":"+10000000000","content":"hello"}
+{"type":"at","cmd":"AT+CSQ"}
+{"type":"wifi","ssid":"YOUR_WIFI_SSID","password":"YOUR_WIFI_PASSWORD"}
+{"type":"ping","host":"8.8.8.8","size":3000}
+{"type":"help"}
+```
+
+Simple text commands are also supported:
+
+```text
+STATUS
+SMS +10000000000 hello
+AT+CSQ
+PING 8.8.8.8
+help
+```
+
+### Ping and SIM keepalive
+
+Example ping command:
+
+```json
+{"type":"ping","host":"8.8.8.8","size":3000}
+```
+
+The firmware splits larger ping traffic into 1000-byte chunks:
+
+```text
+3000 bytes → 1000 + 1000 + 1000
+```
+
+Each chunk has bounded retries, so temporary network issues do not create unlimited traffic.
+
+The optional host listener supports three keepalive-related workflows per SIM:
+
+- Monthly ping: `monthly_ping_enabled`, executed once per month after `ping_hour`.
+- Manual keepalive reminder: `activation_date`, `keepalive_reminder_days`, and `reminder_hour`; sends a Signal reminder only.
+- Monthly SMS keepalive: `monthly_sms_enabled`; sends one SMS per month to `sms_recipient`.
+
+`monthly_sms_enabled` really sends an SMS. Check your recipient number, carrier pricing, and SIM plan rules before enabling it.
+
+### Optional macOS/Signal host listener
+
+`sms_listener.py` reads firmware events from USB serial, forwards incoming SMS messages to Signal, manages multiple boards, identifies SIMs, records SMS history, and runs keepalive automation.
+
+Install dependencies:
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+Create a local config:
+
+```bash
+cp config.example.json config.json
+```
+
+Identify connected SIMs:
+
+```bash
+python3 sms_listener.py --identify-sims
+```
+
+Run manually:
+
+```bash
+python3 sms_listener.py
+```
+
+The listener uses local `signal-cli` JSON-RPC by default:
+
+```text
+http://127.0.0.1:8080/api/v1/rpc
+```
+
+### Main files
+
+```text
+.
+├── firmware/
+│   ├── source/
+│   │   ├── code.ino
+│   │   └── wifi_config.h
+│   ├── docs/README.md
+│   └── build_and_flash.sh
+├── docs/images/
+│   ├── signal-sms-forward.png
+│   └── signal-ping-keepalive.png
+├── sms_listener.py
+├── config.example.json
+├── requirements.txt
+└── launchd/
+    └── com.example.ml307-sms-bridge.plist
+```
+
+### Notes before use
+
+Use this project only where you are authorized to receive, forward, send, and store SMS messages. SMS content, phone numbers, ICCID, IMSI, Signal accounts, and WiFi credentials may be sensitive.
+
+Cellular ping, SMS sending, and long-running connectivity may incur carrier fees and may be subject to fair-use policies or local regulations. Actual cost and keepalive effectiveness depend on your SIM plan and carrier terms.
+
+For unattended use, test the device first with your own power supply, thermal conditions, cellular network, Signal setup, and restart strategy.
