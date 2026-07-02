@@ -1,0 +1,43 @@
+{
+  "signal_sender": "+10000000000",
+  "signal_recipient": "+860000000000",
+  "wifi_ssid": "YOUR_WIFI_SSID",
+  "wifi_password": "YOUR_WIFI_PASSWORD",
+  "devices": [
+    {
+      "sim_name": "UKGG",
+      "sms_recipient": "+441234567890",
+      "debug_mode": false,
+      "monthly_ping_enabled": true,
+      "ping_hour": 9,
+      "monthly_sms_enabled": false,
+      "monthly_sms_day": 1,
+      "monthly_sms_hour": 9,
+      "monthly_sms_content": "ML307 SMS Bridge monthly keepalive",
+      "iccid": "",
+      "imsi": "YOUR_SIM_IMSI",
+      "activation_date": "",
+      "keepalive_reminder_days": [],
+      "reminder_hour": 10
+    },
+    {
+      "sim_name": "SECOND_SIM",
+      "sms_recipient": "+85212345678",
+      "debug_mode": false,
+      "monthly_ping_enabled": false,
+      "ping_hour": 9,
+      "monthly_sms_enabled": true,
+      "monthly_sms_day": 1,
+      "monthly_sms_hour": 9,
+      "monthly_sms_content": "ML307 SMS Bridge monthly keepalive",
+      "iccid": "YOUR_SIM_ICCID",
+      "imsi": "YOUR_SIM_IMSI",
+      "activation_date": "2026-01-01",
+      "keepalive_reminder_days": [
+        350,
+        360
+      ],
+      "reminder_hour": 10
+    }
+  ]
+}
