@@ -4,6 +4,19 @@ ESP32-C3 + ML307 短信转发固件，附带可选的 macOS/Signal 上位机。
 
 本项目基于 [`chenxuuu/sms_forwarding`](https://github.com/chenxuuu/sms_forwarding) 整理和扩展。测试设备为该项目中推荐的小蓝鲸 WIFI 短信宝，适合需要低成本短信接收、短信转发、SIM 保号 ping 和多卡管理的场景。
 
+本项目在上游基础上新增了直接通过 USB 串口进行双向数据交互的 JSON 接口：不只是从串口读取短信内容，也可以由主机下发命令，完成短信发送、AT 调试、WiFi 写入、状态查询和保号 ping。
+
+上游项目以设备端 Web 后台为主要操作入口，支持网页配置、网页发送短信、网页 Ping 和网页 AT 终端。本项目保留其硬件和固件基础，但把主要自动化入口改为 USB 串口 JSON，初次配置、长期运行和上位机自动化都可以不依赖网页。
+
+主要新增功能：
+
+- USB 串口结构化协议：输出 `UART_BOOT`、`UART_RESP`、`UART_SMS`，方便主机程序稳定解析。
+- USB 串口下发命令：支持 `status`、`sms`、`at`、`wifi`、`ping`、`help`，也保留简单文本命令。
+- 串口写入 WiFi：主机可通过 JSON 写入 WiFi SSID/密码，并保存到 ESP32 NVS。
+- 可配置大小的保号 Ping：支持 `size` 参数，默认 3000 bytes，并按 1000 bytes 分片，避免 ML307 单包过大。
+- macOS/Signal 上位机：短信转发到 Signal，支持多设备、多 SIM 识别、短信历史记录和 launchd 常驻。
+- 保号自动化：支持每月 Ping、每月短信保号，以及按开卡日期计算的手动保号提醒。
+
 ## 效果截图
 
 短信转发到 Signal：
@@ -27,6 +40,7 @@ ESP32-C3 通过 UART 控制 ML307 模组，并通过 USB 串口向主机提供 J
 - 通过 USB 串口写入 WiFi 配置，并保存到 ESP32 NVS
 - 蜂窝网络 ping，可用于 SIM 保号
 - ping 自动分片，避免 ML307 单包过大导致失败
+- 不需要进入设备网页后台即可完成主要配置和操作
 
 固件源码：
 
@@ -305,7 +319,7 @@ MIT. See [LICENSE](LICENSE).
 
 ML307-SMS-Bridge is an ESP32-C3 + ML307 SMS forwarding firmware project with an optional macOS/Signal host listener.
 
-It is based on [`chenxuuu/sms_forwarding`](https://github.com/chenxuuu/sms_forwarding) and was tested with the 小蓝鲸 WIFI 短信宝 board recommended by that project. The firmware exposes SMS, AT, WiFi, status, and ping controls over USB serial using line-delimited JSON.
+It is based on [`chenxuuu/sms_forwarding`](https://github.com/chenxuuu/sms_forwarding) and was tested with the 小蓝鲸 WIFI 短信宝 board recommended by that project. Unlike the upstream web-console-first workflow, this project uses USB serial JSON as the main control path. SMS, AT, WiFi, status, and ping operations can be automated from the host without opening the device web UI.
 
 Main parts:
 

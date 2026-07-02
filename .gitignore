@@ -1,2 +1,13 @@
-firmware/.DS_Store
+config.json
+*.log
+err.log
+out.log
+sms_history.jsonl
+history/
+__pycache__/
+*.py[cod]
 .DS_Store
+firmware/build/
+firmware/.arduino-sketch/
+work/
+.sms_listener_state.json
